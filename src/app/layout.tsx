@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Inter, Lora } from "next/font/google";
 import Link from "next/link";
+import { Analytics } from "@vercel/analytics/next";
 import { Logo } from "@/components/Logo";
 import { TopicNav } from "@/components/TopicNav";
 import { ReadingModeProvider } from "@/components/ReadingMode";
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
           </footer>
         </ReadingModeProvider>
+        <Analytics />
       </body>
     </html>
   );
