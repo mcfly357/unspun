@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { REGIONS } from "@/lib/regions";
 
@@ -29,8 +30,33 @@ export function FeedFilters() {
   const region = searchParams.get("region") ?? "";
   const status = searchParams.get("status") ?? "";
 
+  const [query, setQuery] = useState(searchParams.get("q") ?? "");
+
+  useEffect(() => {
+    setQuery(searchParams.get("q") ?? "");
+  }, [searchParams]);
+
+  useEffect(() => {
+    const current = searchParams.get("q") ?? "";
+    if (query === current) return;
+    const timeout = setTimeout(() => updateParam("q", query.trim()), 400);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
   return (
     <div className="flex flex-wrap items-center gap-3 font-sans text-sm">
+      <label className="flex items-center gap-2 flex-1 min-w-[200px]">
+        <span className="sr-only">Search stories</span>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search stories by keyword…"
+          className="w-full rounded-lg border border-rule bg-paper-raised px-3 py-1.5 text-ink placeholder:text-ink-soft"
+        />
+      </label>
+
       <label className="flex items-center gap-2">
         <span className="text-ink-soft text-xs uppercase tracking-wide">Region</span>
         <select

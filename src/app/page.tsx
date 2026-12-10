@@ -145,20 +145,29 @@ function WorldHighlights({ stories }: { stories: ReturnType<typeof parsed>[] }) 
 }
 
 interface FeedPageProps {
-  searchParams: { topic?: string; region?: string; status?: string };
+  searchParams: { topic?: string; region?: string; status?: string; q?: string };
 }
 
 export default async function FeedPage({ searchParams }: FeedPageProps) {
-  const { topic, region, status } = searchParams;
+  const { topic, region, status, q } = searchParams;
 
   const baseWhere: Record<string, unknown> = {};
   if (topic) baseWhere.topic = topic;
   if (status) baseWhere.status = status;
+  if (q) {
+    baseWhere.OR = [
+      { headline: { contains: q, mode: "insensitive" } },
+      { summary: { contains: q, mode: "insensitive" } },
+      { keyFacts: { contains: q, mode: "insensitive" } },
+      { disputedClaims: { contains: q, mode: "insensitive" } },
+      { unconfirmed: { contains: q, mode: "insensitive" } },
+    ];
+  }
 
   let rows: StoryRow[];
   let worldHighlightRows: StoryRow[] = [];
   let skewedRows: StoryRow[] = [];
-  const isDefaultRegionMode = !region;
+  const isDefaultRegionMode = !region && !q;
 
   if (isDefaultRegionMode) {
     [rows, worldHighlightRows, skewedRows] = await Promise.all([
@@ -214,10 +223,16 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
         {isDefaultRegionMode && <WorldHighlights stories={worldHighlights} />}
         {isDefaultRegionMode && <LopsidedCoverage stories={skewedStories} />}
 
+        {q && (
+          <p className="font-sans text-sm text-ink-soft mb-4">
+            {stories.length} result{stories.length === 1 ? "" : "s"} for &ldquo;{q}&rdquo;
+          </p>
+        )}
+
         {stories.length === 0 ? (
           <div className="text-ink-soft font-sans">
             <p className="mb-4">
-              {topic || region || status ? "No stories match these filters yet." : "No synthesized stories yet."}
+              {topic || region || status || q ? "No stories match these filters yet." : "No synthesized stories yet."}
             </p>
             <p className="text-sm">Run the pipeline to fetch feeds, cluster coverage, and synthesize stories:</p>
             <pre className="bg-neutral-100 border border-rule rounded-lg p-3 mt-2 text-xs overflow-x-auto">
