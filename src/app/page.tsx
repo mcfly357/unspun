@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { topicLabel } from "@/lib/topics";
 import { regionLabel } from "@/lib/regions";
 import { getStoryStatus } from "@/lib/storyStatus";
+import { formatStoryDate } from "@/lib/formatDate";
 import { StatusBadge } from "@/components/StatusBadge";
 import { StoryImage } from "@/components/StoryImage";
 import { ReadingModeToggle } from "@/components/ReadingMode";
@@ -41,7 +42,7 @@ function FeaturedCard({ story }: { story: ReturnType<typeof parsed> }) {
       <div className="p-6 sm:p-7">
         <div className="flex items-center justify-between gap-3 mb-3">
           <span className="font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-ink-soft">
-            {topicLabel(story.topic)}
+            {topicLabel(story.topic)} &middot; {formatStoryDate(story.createdAt)}
           </span>
           <StatusBadge status={status} />
         </div>
@@ -92,7 +93,7 @@ function StoryCard({ story }: { story: ReturnType<typeof parsed> }) {
       <div className="p-5">
         <div className="flex items-center justify-between gap-3 mb-2">
           <span className="font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-ink-soft">
-            {topicLabel(story.topic)}
+            {topicLabel(story.topic)} &middot; {formatStoryDate(story.createdAt)}
           </span>
           <StatusBadge status={status} />
         </div>
@@ -131,7 +132,7 @@ function WorldHighlights({ stories }: { stories: ReturnType<typeof parsed>[] }) 
             />
             <div className="p-3">
               <span className="font-sans text-[10px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                {regionLabel(story.region)}
+                {regionLabel(story.region)} &middot; {formatStoryDate(story.createdAt)}
               </span>
               <p className="text-sm font-semibold leading-snug mt-0.5 group-hover:text-accent transition-colors">
                 {story.headline}
