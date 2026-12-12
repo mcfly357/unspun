@@ -174,24 +174,24 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
     [rows, worldHighlightRows, skewedRows] = await Promise.all([
       prisma.synthesizedStory.findMany({
         where: { ...baseWhere, region: "us" },
-        orderBy: { createdAt: "desc" },
+        orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
         take: 50,
       }),
       prisma.synthesizedStory.findMany({
         where: { ...baseWhere, region: { not: "us" } },
-        orderBy: { createdAt: "desc" },
+        orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
         take: 5,
       }),
       prisma.synthesizedStory.findMany({
         where: { ...baseWhere, skewedLean: { not: null } },
-        orderBy: { createdAt: "desc" },
+        orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
         take: 5,
       }),
     ]);
   } else {
     rows = await prisma.synthesizedStory.findMany({
       where: region === "all" ? baseWhere : { ...baseWhere, region },
-      orderBy: { createdAt: "desc" },
+      orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
       take: 50,
     });
   }
