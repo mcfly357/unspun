@@ -72,5 +72,6 @@ model SynthesizedStory {
   imagePhotographerUrl String?
   imageSource          String  @default("none") // "unsplash" | "none"
 
-  createdAt DateTime @default(now())
+  createdAt   DateTime  @default(now()) // when Unspun synthesized this story
+  publishedAt DateTime? // earliest original-article publish time among contributing sources — what the UI shows as the story's date
 }

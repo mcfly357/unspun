@@ -10,6 +10,7 @@ interface LopsidedStory {
   topic: string;
   headline: string;
   createdAt: Date;
+  publishedAt: Date | null;
   imageUrl: string | null;
   imagePhotographer: string | null;
   imagePhotographerUrl: string | null;
@@ -57,7 +58,7 @@ export function LopsidedCoverage({ stories }: { stories: LopsidedStory[] }) {
                 />
                 <div className="p-3">
                   <span className="font-sans text-[10px] font-bold uppercase tracking-[0.1em] text-ink-soft">
-                    &#9888; Skewed coverage &middot; {formatStoryDate(story.createdAt)}
+                    &#9888; Skewed coverage &middot; {formatStoryDate(story.publishedAt ?? story.createdAt)}
                   </span>
                   <p className="text-sm font-semibold leading-snug mt-0.5 group-hover:text-accent transition-colors">
                     {story.headline}

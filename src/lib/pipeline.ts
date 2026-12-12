@@ -51,6 +51,7 @@ export async function runPipeline(): Promise<PipelineResult> {
 
     const sourceLeans = Array.from(new Map(cluster.articles.map((a) => [a.sourceId, a.source.lean as Lean])).values());
     const leanBreakdown = computeLeanBreakdown(sourceLeans);
+    const publishedAt = new Date(Math.min(...cluster.articles.map((a) => a.publishedAt.getTime())));
 
     const synthesis = await synthesizeCluster(snippets);
     const image = await findTopicImage(synthesis.imageQuery);
@@ -70,6 +71,7 @@ export async function runPipeline(): Promise<PipelineResult> {
         leanDiversity,
         skewedLean: leanBreakdown.skewedTo,
         skewedPct: leanBreakdown.skewedTo ? leanBreakdown[leanBreakdown.skewedTo] : null,
+        publishedAt,
         generatedBy: synthesis.generatedBy,
         imageUrl: image?.url,
         imagePhotographer: image?.photographerName,
