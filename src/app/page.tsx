@@ -7,22 +7,15 @@ import { getStoryStatus } from "@/lib/storyStatus";
 import { formatStoryDate } from "@/lib/formatDate";
 import { StatusBadge } from "@/components/StatusBadge";
 import { StoryImage } from "@/components/StoryImage";
+import { StoryCard } from "@/components/StoryCard";
+import { InfiniteFeed } from "@/components/InfiniteFeed";
 import { ReadingModeToggle } from "@/components/ReadingMode";
 import { FeedFilters } from "@/components/FeedFilters";
 import { LopsidedCoverage } from "@/components/LopsidedCoverage";
+import { parsed, type StoryRow } from "@/lib/storyParsing";
 
 export const dynamic = "force-dynamic";
-
-type StoryRow = Awaited<ReturnType<typeof prisma.synthesizedStory.findMany>>[number];
-
-function parsed(story: StoryRow) {
-  return {
-    ...story,
-    keyFacts: JSON.parse(story.keyFacts) as string[],
-    disputedClaims: JSON.parse(story.disputedClaims) as string[],
-    unconfirmed: JSON.parse(story.unconfirmed) as string[],
-  };
-}
+const FEED_PAGE_SIZE = 50;
 
 function FeaturedCard({ story }: { story: ReturnType<typeof parsed> }) {
   const status = getStoryStatus(story);
@@ -70,36 +63,6 @@ function FeaturedCard({ story }: { story: ReturnType<typeof parsed> }) {
           <span className="text-ink-soft">{story.sourceCount} reports compared</span>
           <span className="text-accent font-semibold">View evidence &rarr;</span>
         </div>
-      </div>
-    </Link>
-  );
-}
-
-function StoryCard({ story }: { story: ReturnType<typeof parsed> }) {
-  const status = getStoryStatus(story);
-  return (
-    <Link
-      href={`/story/${story.id}`}
-      className="group block rounded-2xl border border-rule bg-paper-raised overflow-hidden shadow-card transition-all hover:shadow-card-hover hover:-translate-y-0.5"
-    >
-      <StoryImage
-        topic={story.topic}
-        className="h-32"
-        imageUrl={story.imageUrl}
-        imagePhotographer={story.imagePhotographer}
-        imagePhotographerUrl={story.imagePhotographerUrl}
-        linked={false}
-      />
-      <div className="p-5">
-        <div className="flex items-center justify-between gap-3 mb-2">
-          <span className="font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-ink-soft">
-            {topicLabel(story.topic)} &middot; {formatStoryDate(story.publishedAt ?? story.createdAt)}
-          </span>
-          <StatusBadge status={status} />
-        </div>
-        <h3 className="text-lg font-bold leading-snug group-hover:text-accent transition-colors">
-          {story.headline}
-        </h3>
       </div>
     </Link>
   );
@@ -174,8 +137,8 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
     [rows, worldHighlightRows, skewedRows] = await Promise.all([
       prisma.synthesizedStory.findMany({
         where: { ...baseWhere, region: "us" },
-        orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
-        take: 50,
+        orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+        take: FEED_PAGE_SIZE,
       }),
       prisma.synthesizedStory.findMany({
         where: { ...baseWhere, region: { not: "us" } },
@@ -191,8 +154,8 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
   } else {
     rows = await prisma.synthesizedStory.findMany({
       where: region === "all" ? baseWhere : { ...baseWhere, region },
-      orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
-      take: 50,
+      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+      take: FEED_PAGE_SIZE,
     });
   }
 
@@ -251,6 +214,16 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
                   ))}
                 </div>
               )}
+              <InfiniteFeed
+                key={`${topic ?? ""}:${region ?? ""}:${status ?? ""}:${q ?? ""}`}
+                initialCursor={stories.length > 0 ? stories[stories.length - 1].id : null}
+                initialHasMore={stories.length >= FEED_PAGE_SIZE}
+                topic={topic}
+                region={region}
+                status={status}
+                q={q}
+                regionMode={isDefaultRegionMode ? "default" : "explicit"}
+              />
             </div>
 
             <aside className="flex flex-col gap-5 lg:sticky lg:top-24">
