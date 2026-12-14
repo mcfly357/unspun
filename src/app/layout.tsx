@@ -11,9 +11,29 @@ import "./globals.css";
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const serif = Lora({ subsets: ["latin"], variable: "--font-serif", display: "swap" });
 
+const SITE_URL = "https://readunspunnews.com";
+const SITE_DESCRIPTION =
+  "Stories synthesized from many independent outlets, with framing and source identity stripped out.";
+
 export const metadata: Metadata = {
-  title: "Unspun — news, minus the spin",
-  description: "Stories synthesized from many independent outlets, with framing and source identity stripped out.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Unspun — news, minus the spin",
+    template: "%s — Unspun",
+  },
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: "Unspun",
+    title: "Unspun — news, minus the spin",
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Unspun — news, minus the spin",
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

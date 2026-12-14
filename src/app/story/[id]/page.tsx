@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
@@ -12,6 +13,32 @@ import type { Lean } from "@/lib/sources";
 import type { VerifiedClaim } from "@/lib/verifyClaims";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+  const story = await prisma.synthesizedStory.findUnique({
+    where: { id: params.id },
+    select: { headline: true, summary: true, imageUrl: true },
+  });
+  if (!story) return {};
+
+  const description = story.summary.split("\n")[0].slice(0, 200);
+  return {
+    title: story.headline,
+    description,
+    openGraph: {
+      title: story.headline,
+      description,
+      type: "article",
+      images: story.imageUrl ? [story.imageUrl] : undefined,
+    },
+    twitter: {
+      card: story.imageUrl ? "summary_large_image" : "summary",
+      title: story.headline,
+      description,
+      images: story.imageUrl ? [story.imageUrl] : undefined,
+    },
+  };
+}
 
 function Pill({ children }: { children: React.ReactNode }) {
   return (
