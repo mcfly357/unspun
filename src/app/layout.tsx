@@ -34,6 +34,9 @@ export const metadata: Metadata = {
     title: "Unspun — news, minus the spin",
     description: SITE_DESCRIPTION,
   },
+  alternates: {
+    types: { "application/rss+xml": "/feed.xml" },
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -62,18 +65,29 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main className="flex-1 w-full">{children}</main>
           <footer className="border-t border-rule">
             <div className="max-w-6xl mx-auto px-6 py-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex items-center gap-2 text-ink-soft">
-                <svg viewBox="0 0 100 100" fill="none" className="h-4 w-4" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M 25.5 70.6 A 32 32 0 1 1 74.5 70.6" stroke="currentColor" strokeWidth="14" strokeLinecap="round" />
-                  <path d="M 50 50 L 82 82" stroke="currentColor" strokeWidth="14" strokeLinecap="round" />
-                </svg>
-                <span className="font-sans text-xs font-semibold">Unspun</span>
+              <div className="flex items-center gap-3 text-ink-soft">
+                <div className="flex items-center gap-2">
+                  <svg viewBox="0 0 100 100" fill="none" className="h-4 w-4" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M 25.5 70.6 A 32 32 0 1 1 74.5 70.6" stroke="currentColor" strokeWidth="14" strokeLinecap="round" />
+                    <path d="M 50 50 L 82 82" stroke="currentColor" strokeWidth="14" strokeLinecap="round" />
+                  </svg>
+                  <span className="font-sans text-xs font-semibold">Unspun</span>
+                </div>
+                <a
+                  href="/feed.xml"
+                  className="font-sans text-xs hover:text-ink transition-colors"
+                  title="RSS feed"
+                >
+                  RSS
+                </a>
               </div>
               <p className="font-sans text-xs text-ink-soft leading-relaxed max-w-md">
                 Every story is synthesized from multiple independent news outlets spanning the
                 political spectrum. Outlet names, bylines, and political leanings are withheld by
                 default — only claims corroborated across sources are reported as fact. Disputed
-                and single-source claims are labeled as such.
+                and single-source claims are labeled as such. Summaries are written by an AI model
+                from that reporting, not by a human editor, and may occasionally get something
+                wrong — see &ldquo;How we verify&rdquo; for our process.
               </p>
             </div>
           </footer>
