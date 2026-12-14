@@ -107,19 +107,68 @@ function fallbackSynthesize(snippets: SourceSnippet[]): Synthesis {
   };
 }
 
-// The model sometimes renders a list field as a single string of
-// "<item>...</item>" tags (or plain newline-separated bullets) instead of
-// a real JSON array, despite the schema. Coerce rather than reject so a
-// harmless formatting quirk doesn't fall all the way back to no-LLM mode.
-function toStringArray(v: unknown): string[] {
-  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === "string");
+// The model sometimes leaks its own tool-call scaffolding into a list
+// field instead of (or inside) a clean JSON array: a whole array collapsed
+// into one element containing an embedded `<parameter name="keyFacts">[...]`
+// JSON string, a single `<parameter name="item">`/"item1" prefix with no
+// closing tag, `<li>...</li>` wrapping, or a stray trailing `</invoke>` /
+// `</unconfirmed>` closing tag with no real content at all. Clean all of
+// these rather than reject, so a formatting quirk doesn't surface raw
+// markup to readers or fall all the way back to no-LLM mode.
+const TAG_RE = /<\/?[a-zA-Z][\w-]*(?:\s+[a-zA-Z-]+="[^"]*")*\s*\/?>/g;
+
+function stripTags(s: string): string {
+  return s.replace(TAG_RE, "").trim();
+}
+
+/** Appends cleaned string(s) from one raw item into `out`, recursing into an
+ * embedded JSON array if the whole item turns out to be one (optionally
+ * wrapped in a single leading/trailing tag). */
+function collectCleanStrings(raw: string, out: string[]): void {
+  const trimmed = raw.trim();
+
+  const embeddedArray = trimmed.match(/^(?:<[^>]+>)?(\[[\s\S]*\])(?:<\/[^>]+>)?$/);
+  if (embeddedArray) {
+    try {
+      const inner = JSON.parse(embeddedArray[1]);
+      if (Array.isArray(inner)) {
+        for (const item of inner) if (typeof item === "string") collectCleanStrings(item, out);
+        return;
+      }
+    } catch {
+      // Not actually valid JSON — fall through to plain tag-stripping below.
+    }
+  }
+
+  const liMatches = [...trimmed.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  if (liMatches.length > 0) {
+    for (const m of liMatches) collectCleanStrings(m, out);
+    return;
+  }
+
+  const cleaned = stripTags(trimmed);
+  if (cleaned) out.push(cleaned);
+}
+
+export function toStringArray(v: unknown): string[] {
+  const out: string[] = [];
+
+  if (Array.isArray(v)) {
+    for (const item of v) if (typeof item === "string") collectCleanStrings(item, out);
+    return out;
+  }
   if (typeof v !== "string") return [];
-  const tagMatches = [...v.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => m[1].trim());
-  if (tagMatches.length > 0) return tagMatches.filter(Boolean);
-  return v
-    .split("\n")
-    .map((line) => line.replace(/^[-*•]\s*/, "").trim())
-    .filter(Boolean);
+
+  const tagMatches = [...v.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => m[1]);
+  if (tagMatches.length > 0) {
+    for (const m of tagMatches) collectCleanStrings(m, out);
+    return out;
+  }
+
+  for (const line of v.split("\n")) {
+    collectCleanStrings(line.replace(/^[-*•]\s*/, ""), out);
+  }
+  return out;
 }
 
 type ParsedSynthesis = Omit<Synthesis, "generatedBy">;
