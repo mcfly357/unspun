@@ -54,6 +54,7 @@ model SynthesizedStory {
   keyFacts        String // JSON-encoded string[]
   disputedClaims  String // JSON-encoded string[] — claims that sources disagree on
   unconfirmed     String // JSON-encoded string[] — claims reported by only one source
+  verifiedClaims  String  @default("[]") // JSON-encoded VerifiedClaim[] — subset of `unconfirmed` independently confirmed via web search; see src/lib/verifyClaims.ts
   topic           String @default("other") // "politics" | "world" | "economy" | "science-tech" | "other"
   region          String @default("international") // majority region among contributing sources — see src/lib/regions.ts
   status          String @default("supported") // "supported" | "disputed" | "unverified" — see src/lib/storyStatus.ts

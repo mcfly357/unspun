@@ -1,6 +1,7 @@
 import { fetchAllFeeds } from "./fetchFeeds";
 import { clusterNewArticles, getClustersReadyForSynthesis } from "./cluster";
 import { synthesizeCluster } from "./synthesize";
+import { verifyUnconfirmedClaims } from "./verifyClaims";
 import { LEAN_BUCKETS, type Lean } from "./sources";
 import { computeLeanBreakdown } from "./leanSkew";
 import { topicLabel } from "./topics";
@@ -54,6 +55,7 @@ export async function runPipeline(): Promise<PipelineResult> {
     const publishedAt = new Date(Math.min(...cluster.articles.map((a) => a.publishedAt.getTime())));
 
     const synthesis = await synthesizeCluster(snippets);
+    const verifiedClaims = await verifyUnconfirmedClaims(synthesis.unconfirmed);
     const image = await findTopicImage(synthesis.imageQuery);
 
     await prisma.synthesizedStory.create({
@@ -64,6 +66,7 @@ export async function runPipeline(): Promise<PipelineResult> {
         keyFacts: JSON.stringify(synthesis.keyFacts),
         disputedClaims: JSON.stringify(synthesis.disputedClaims),
         unconfirmed: JSON.stringify(synthesis.unconfirmed),
+        verifiedClaims: JSON.stringify(verifiedClaims.filter((c) => c.verified)),
         topic: synthesis.topic,
         region,
         status: getStoryStatus({ disputedClaims: synthesis.disputedClaims, unconfirmed: synthesis.unconfirmed }).tone,

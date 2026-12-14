@@ -9,6 +9,7 @@ import { SourceReveal } from "@/components/SourceReveal";
 import { StoryImage } from "@/components/StoryImage";
 import { computeLeanBreakdown } from "@/lib/leanSkew";
 import type { Lean } from "@/lib/sources";
+import type { VerifiedClaim } from "@/lib/verifyClaims";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,8 @@ export default async function StoryPage({ params }: { params: { id: string } }) 
   const keyFacts: string[] = JSON.parse(story.keyFacts);
   const disputedClaims: string[] = JSON.parse(story.disputedClaims);
   const unconfirmed: string[] = JSON.parse(story.unconfirmed);
+  const verifiedClaims: VerifiedClaim[] = JSON.parse(story.verifiedClaims);
+  const verifiedByClaim = new Map(verifiedClaims.map((v) => [v.claim, v]));
   const sourceNames = Array.from(new Set(story.cluster.articles.map((a) => a.source.name))).sort();
   const sourceLeans = Array.from(new Map(story.cluster.articles.map((a) => [a.source.id, a.source.lean as Lean])).values());
   const leanBreakdown = computeLeanBreakdown(sourceLeans);
@@ -122,12 +125,32 @@ export default async function StoryPage({ params }: { params: { id: string } }) 
           <section className="mt-8 rounded-xl border-l-4 border-neutral-300 bg-neutral-50 p-5">
             <SectionLabel>Reported by only one source (unconfirmed)</SectionLabel>
             <ul className="space-y-2 text-ink-soft">
-              {unconfirmed.map((f, i) => (
-                <li key={i} className="flex gap-2.5">
-                  <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-400" />
-                  <span>{f}</span>
-                </li>
-              ))}
+              {unconfirmed.map((f, i) => {
+                const verified = verifiedByClaim.get(f);
+                return (
+                  <li key={i} className="flex gap-2.5">
+                    <span
+                      className={`mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full ${verified ? "bg-emerald-500" : "bg-neutral-400"}`}
+                    />
+                    <span>
+                      {f}
+                      {verified && (
+                        <>
+                          {" "}
+                          <a
+                            href={verified.sourceUrl ?? undefined}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            className="font-sans text-xs font-semibold text-emerald-700 hover:underline"
+                          >
+                            &#10003; Independently verified &middot; per {verified.source}
+                          </a>
+                        </>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}
