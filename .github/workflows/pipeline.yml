@@ -1,11 +1,10 @@
 name: Run news pipeline
 
 on:
-  schedule:
-    # Every 30 minutes. GitHub Actions free minutes comfortably cover this
-    # at our pipeline's runtime (seconds to low minutes per run).
-    - cron: "0,30 * * * *"
-  workflow_dispatch: {} # lets you trigger a run manually from the Actions tab
+  # Triggered every 30 minutes by an external cron-job.org job calling the
+  # GitHub API — GitHub's own `schedule:` trigger is best-effort and was
+  # firing hours apart in practice, so we don't rely on it here.
+  workflow_dispatch: {}
 
 jobs:
   run-pipeline:
