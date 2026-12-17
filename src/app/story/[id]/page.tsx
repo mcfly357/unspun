@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
@@ -14,11 +15,23 @@ import type { VerifiedClaim } from "@/lib/verifyClaims";
 
 export const dynamic = "force-dynamic";
 
+// Stories never change after the pipeline writes them (no edit flow), so a
+// cached story detail only ever needs invalidating when it's brand new —
+// handled by the same "stories" tag the pipeline clears via /api/revalidate.
+// The time-based revalidate is just a fallback for when that call hasn't run.
+const getStoryById = unstable_cache(
+  async (id: string) => {
+    return prisma.synthesizedStory.findUnique({
+      where: { id },
+      include: { cluster: { include: { articles: { include: { source: true } } } } },
+    });
+  },
+  ["story-detail"],
+  { revalidate: 60, tags: ["stories"] }
+);
+
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const story = await prisma.synthesizedStory.findUnique({
-    where: { id: params.id },
-    select: { headline: true, summary: true, imageUrl: true },
-  });
+  const story = await getStoryById(params.id);
   if (!story) return {};
 
   const description = story.summary.split("\n")[0].slice(0, 200);
@@ -57,10 +70,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 export default async function StoryPage({ params }: { params: { id: string } }) {
-  const story = await prisma.synthesizedStory.findUnique({
-    where: { id: params.id },
-    include: { cluster: { include: { articles: { include: { source: true } } } } },
-  });
+  const story = await getStoryById(params.id);
   if (!story) notFound();
 
   const keyFacts: string[] = JSON.parse(story.keyFacts);

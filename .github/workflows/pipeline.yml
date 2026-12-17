@@ -28,3 +28,12 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_MODEL: claude-sonnet-5
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+
+      # Clears the site's page cache so new stories show up immediately
+      # instead of waiting out its ~60s fallback window. Harmless if
+      # CRON_SECRET isn't set as a GitHub secret yet — this step just fails
+      # and the cache falls back to expiring on its own.
+      - run: |
+          curl -fsS -X POST https://readunspunnews.com/api/revalidate \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+        continue-on-error: true

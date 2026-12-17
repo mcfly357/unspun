@@ -2,20 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { StoryCard } from "@/components/StoryCard";
-import type { ParsedStory } from "@/lib/storyParsing";
+import { reviveDates, type ParsedStory } from "@/lib/storyParsing";
 
 type SerializedStory = Omit<ParsedStory, "publishedAt" | "createdAt"> & {
   publishedAt: string | null;
   createdAt: string;
 };
-
-function reviveDates(story: SerializedStory): ParsedStory {
-  return {
-    ...story,
-    publishedAt: story.publishedAt ? new Date(story.publishedAt) : null,
-    createdAt: new Date(story.createdAt),
-  };
-}
 
 interface InfiniteFeedProps {
   /** id of the last story already rendered server-side — pagination resumes

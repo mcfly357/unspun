@@ -1,10 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
-import { parsed } from "@/lib/storyParsing";
+import { parsed, reviveDates } from "@/lib/storyParsing";
 
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 20;
+const FEED_CACHE_SECONDS = 60;
+
+const getStoriesPage = unstable_cache(
+  async (where: Record<string, unknown>, cursor: string | undefined) => {
+    return prisma.synthesizedStory.findMany({
+      where,
+      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: PAGE_SIZE + 1,
+    });
+  },
+  ["stories-page"],
+  { revalidate: FEED_CACHE_SECONDS, tags: ["stories"] }
+);
 
 /**
  * Powers infinite scroll on the homepage feed — mirrors the same where-clause
@@ -44,15 +59,10 @@ export async function GET(request: NextRequest) {
     where.region = region;
   }
 
-  const rows = await prisma.synthesizedStory.findMany({
-    where,
-    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    take: PAGE_SIZE + 1,
-  });
+  const rows = await getStoriesPage(where, cursor);
 
   const hasMore = rows.length > PAGE_SIZE;
-  const stories = rows.slice(0, PAGE_SIZE).map(parsed);
+  const stories = rows.slice(0, PAGE_SIZE).map(reviveDates).map(parsed);
 
   return NextResponse.json({ stories, hasMore });
 }

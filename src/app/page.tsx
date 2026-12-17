@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { topicLabel } from "@/lib/topics";
@@ -12,10 +13,71 @@ import { InfiniteFeed } from "@/components/InfiniteFeed";
 import { ReadingModeToggle } from "@/components/ReadingMode";
 import { FeedFilters } from "@/components/FeedFilters";
 import { LopsidedCoverage } from "@/components/LopsidedCoverage";
-import { parsed, type StoryRow } from "@/lib/storyParsing";
+import { parsed, reviveDates, type StoryRow } from "@/lib/storyParsing";
 
 export const dynamic = "force-dynamic";
 const FEED_PAGE_SIZE = 50;
+
+// The pipeline is the only thing that ever changes this data, and it runs on
+// its own schedule outside the Next.js server (a GitHub Actions job), so it
+// calls POST /api/revalidate right after publishing to clear this cache
+// immediately. The short revalidate here is just a fallback in case that
+// call doesn't happen (e.g. the secret isn't configured yet).
+const FEED_CACHE_SECONDS = 60;
+
+function buildBaseWhere(topic?: string, status?: string, q?: string): Record<string, unknown> {
+  const baseWhere: Record<string, unknown> = {};
+  if (topic) baseWhere.topic = topic;
+  if (status) baseWhere.status = status;
+  if (q) {
+    baseWhere.OR = [
+      { headline: { contains: q, mode: "insensitive" } },
+      { summary: { contains: q, mode: "insensitive" } },
+      { keyFacts: { contains: q, mode: "insensitive" } },
+      { disputedClaims: { contains: q, mode: "insensitive" } },
+      { unconfirmed: { contains: q, mode: "insensitive" } },
+    ];
+  }
+  return baseWhere;
+}
+
+const getDefaultModeFeed = unstable_cache(
+  async (topic?: string, status?: string, q?: string) => {
+    const baseWhere = buildBaseWhere(topic, status, q);
+    return Promise.all([
+      prisma.synthesizedStory.findMany({
+        where: { ...baseWhere, region: "us" },
+        orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+        take: FEED_PAGE_SIZE,
+      }),
+      prisma.synthesizedStory.findMany({
+        where: { ...baseWhere, region: { not: "us" } },
+        orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
+        take: 5,
+      }),
+      prisma.synthesizedStory.findMany({
+        where: { ...baseWhere, skewedLean: { not: null } },
+        orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
+        take: 5,
+      }),
+    ]);
+  },
+  ["homepage-default-feed"],
+  { revalidate: FEED_CACHE_SECONDS, tags: ["stories"] }
+);
+
+const getExplicitModeFeed = unstable_cache(
+  async (topic?: string, status?: string, q?: string, region?: string) => {
+    const baseWhere = buildBaseWhere(topic, status, q);
+    return prisma.synthesizedStory.findMany({
+      where: !region || region === "all" ? baseWhere : { ...baseWhere, region },
+      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+      take: FEED_PAGE_SIZE,
+    });
+  },
+  ["homepage-explicit-feed"],
+  { revalidate: FEED_CACHE_SECONDS, tags: ["stories"] }
+);
 
 function FeaturedCard({ story }: { story: ReturnType<typeof parsed> }) {
   const status = getStoryStatus(story);
@@ -115,53 +177,20 @@ interface FeedPageProps {
 export default async function FeedPage({ searchParams }: FeedPageProps) {
   const { topic, region, status, q } = searchParams;
 
-  const baseWhere: Record<string, unknown> = {};
-  if (topic) baseWhere.topic = topic;
-  if (status) baseWhere.status = status;
-  if (q) {
-    baseWhere.OR = [
-      { headline: { contains: q, mode: "insensitive" } },
-      { summary: { contains: q, mode: "insensitive" } },
-      { keyFacts: { contains: q, mode: "insensitive" } },
-      { disputedClaims: { contains: q, mode: "insensitive" } },
-      { unconfirmed: { contains: q, mode: "insensitive" } },
-    ];
-  }
-
   let rows: StoryRow[];
   let worldHighlightRows: StoryRow[] = [];
   let skewedRows: StoryRow[] = [];
   const isDefaultRegionMode = !region && !q;
 
   if (isDefaultRegionMode) {
-    [rows, worldHighlightRows, skewedRows] = await Promise.all([
-      prisma.synthesizedStory.findMany({
-        where: { ...baseWhere, region: "us" },
-        orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
-        take: FEED_PAGE_SIZE,
-      }),
-      prisma.synthesizedStory.findMany({
-        where: { ...baseWhere, region: { not: "us" } },
-        orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
-        take: 5,
-      }),
-      prisma.synthesizedStory.findMany({
-        where: { ...baseWhere, skewedLean: { not: null } },
-        orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
-        take: 5,
-      }),
-    ]);
+    [rows, worldHighlightRows, skewedRows] = await getDefaultModeFeed(topic, status, q);
   } else {
-    rows = await prisma.synthesizedStory.findMany({
-      where: region === "all" ? baseWhere : { ...baseWhere, region },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
-      take: FEED_PAGE_SIZE,
-    });
+    rows = await getExplicitModeFeed(topic, status, q, region);
   }
 
-  const stories = rows.map(parsed);
-  const worldHighlights = worldHighlightRows.map(parsed);
-  const skewedStories = skewedRows.map(parsed);
+  const stories = rows.map(reviveDates).map(parsed);
+  const worldHighlights = worldHighlightRows.map(reviveDates).map(parsed);
+  const skewedStories = skewedRows.map(reviveDates).map(parsed);
   const [featured, ...rest] = stories;
 
   return (

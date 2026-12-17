@@ -1,19 +1,30 @@
 import { NextResponse } from "next/server";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
+import { reviveDates } from "@/lib/storyParsing";
 
 export const dynamic = "force-dynamic";
 
 const SITE_URL = "https://readunspunnews.com";
+
+const getFeedStories = unstable_cache(
+  async () => {
+    return prisma.synthesizedStory.findMany({
+      orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
+      take: 50,
+    });
+  },
+  ["rss-feed-stories"],
+  { revalidate: 60, tags: ["stories"] }
+);
 
 function cdata(value: string): string {
   return `<![CDATA[${value.replace(/]]>/g, "]]]]><![CDATA[>")}]]>`;
 }
 
 export async function GET() {
-  const stories = await prisma.synthesizedStory.findMany({
-    orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
-    take: 50,
-  });
+  const rows = await getFeedStories();
+  const stories = rows.map(reviveDates);
 
   const items = stories
     .map((story) => {
