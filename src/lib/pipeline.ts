@@ -31,8 +31,29 @@ export interface PipelineResult {
 const MAX_STORIES_PER_RUN = 40;
 const MAX_IMAGE_BACKFILL_PER_RUN = 10;
 
+// Neon suspends its compute almost immediately when idle to keep costs down,
+// so a run that lands after 30+ minutes of quiet (the normal case, since the
+// pipeline is the only regular traffic between visitors) hits a cold start.
+// Waking up is usually sub-second, but occasionally takes several seconds —
+// longer than Prisma's first connection attempt waits — which previously
+// failed the whole run. Retry a trivial query first so the rest of the
+// pipeline only starts once the compute is actually awake.
+async function waitForDatabase(maxAttempts = 5): Promise<void> {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return;
+    } catch (err) {
+      if (attempt === maxAttempts) throw err;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+    }
+  }
+}
+
 /** Fetch -> cluster -> synthesize -> image. Shared by the CLI script and the Vercel Cron route. */
 export async function runPipeline(): Promise<PipelineResult> {
+  await waitForDatabase();
+
   const fetchResults = await fetchAllFeeds();
   const { assigned, created } = await clusterNewArticles();
   const ready = await getClustersReadyForSynthesis();
